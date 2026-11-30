@@ -1,9 +1,8 @@
-"""Summarize timings and draw the Week 2 baseline plots.
+"""Produce the two original timing graphs plus the new working-set graph.
 
-Usage: python3 analysis/analyze_hash_join.py results/simple-hash-join
-Requires matplotlib. Reads timings.csv and environment.txt in the supplied folder.
+Usage: python3 analyze.py RESULTS_DIRECTORY
+Requires Matplotlib. Cache markers below are configured for this laptop.
 """
-
 import argparse
 import csv
 import math
@@ -12,164 +11,156 @@ from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
-
-matplotlib.use("Agg")
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
+
+# Verified laptop capacities, not cache sizes measured by this C program.
+# Change these if running on another machine. L3 is shared, not reserved.
+CACHES = [('L1d', 32 * 1024), ('L2', 1024 * 1024), ('L3 shared', 16 * 1024 * 1024)]
+CACHE_LINE_BYTES = 64  # Context for the stride experiment; NOT a capacity marker.
 
 
 def load_runs(path):
     groups = defaultdict(list)
-    recorded = set()
-    with path.open(newline="") as source:
+    seen = set()
+    with path.open(newline='') as source:
         for row in csv.DictReader(source):
-            count = int(row["rows_left"])
-            run = int(row["run"])
-            identity = count, run
-            if identity in recorded:
-                raise ValueError(f"Duplicate run {identity}")
-            recorded.add(identity)
-            if int(row["rows_right"]) != count or int(row["matches"]) != (count + 1) // 2:
-                raise ValueError("Input size or expected match count is inconsistent")
-            times = [float(row[column]) for column in ("build_ms", "probe_ms", "total_ms")]
-            if not all(math.isfinite(time) and time > 0 for time in times):
-                raise ValueError("Invalid execution time")
+            n, run = int(row['rows_left']), int(row['run'])
+            if (n, run) in seen:
+                raise ValueError('Duplicate measured run')
+            seen.add((n, run))
+            times = [float(row[f'{phase}_ms']) for phase in ('build', 'probe', 'total')]
+            if not all(math.isfinite(t) and t > 0 for t in times):
+                raise ValueError('Invalid timing')
+            if int(row['rows_right']) != n or int(row['matches']) != (n + 1) // 2:
+                raise ValueError('Unexpected input size or match count')
             if abs(times[0] + times[1] - times[2]) > 0.000003:
-                raise ValueError("Build and probe times do not add up to total time")
-            groups[count].append(row)
+                raise ValueError('Build and probe do not add to total')
+            groups[n].append(row)
     if not groups:
-        raise ValueError("No recorded runs")
+        raise ValueError('No measured runs')
     return groups
 
 
-def summarize(groups):
+def summarize(groups, collisions, settings):
     summary = []
-    for count, runs in sorted(groups.items()):
-        if len({row["checksum"] for row in runs}) != 1:
-            raise ValueError("Checksums changed between repeated runs")
-        entry = {
-            "rows_per_input": count,
-            "repeats": len(runs),
-            "matches": int(runs[0]["matches"]),
-            "buckets": int(runs[0]["buckets"]),
-            "estimated_memory_mib": int(runs[0]["estimated_bytes"]) / 2**20,
-        }
-        for phase in ("build", "probe", "total"):
-            values = [float(row[f"{phase}_ms"]) for row in runs]
-            entry[f"{phase}_mean_ms"] = statistics.mean(values)
-            entry[f"{phase}_median_ms"] = statistics.median(values)
-            entry[f"{phase}_min_ms"] = min(values)
-            entry[f"{phase}_max_ms"] = max(values)
-            entry[f"{phase}_sd_ms"] = statistics.stdev(values) if len(values) > 1 else 0.0
+    for n, runs in sorted(groups.items()):
+        if sorted(int(r['run']) for r in runs) != list(range(1, int(settings['repeats']) + 1)):
+            raise ValueError('Missing measured runs')
+        for field in ('checksum', 'buckets', 'estimated_bytes'):
+            if len({r[field] for r in runs}) != 1:
+                raise ValueError(f'{field} changed between repeated runs')
+        d = collisions[n]
+        buckets, occupied = int(runs[0]['buckets']), d['occupied_buckets']
+        if (d['buckets'] != buckets or d['rows_right'] != n or
+            not 0 < occupied <= min(n, buckets) or
+            d['collision_insertions'] != n - occupied or
+            not 1 <= d['max_chain_length'] <= n or d['comparisons'] < int(runs[0]['matches'])):
+            raise ValueError('Inconsistent collision statistics')
+        # Remove the sequential right input from the total-allocation estimate.
+        working = int(runs[0]['estimated_bytes']) - n * int(settings['record_bytes'])
+        entry = dict(rows_per_input=n, buckets=buckets, build_working_bytes=working,
+                     build_working_kib=working / 1024,
+                     collision_insertions=d['collision_insertions'],
+                     mean_chain_length=n / occupied, max_chain_length=d['max_chain_length'],
+                     comparisons_per_probe=d['comparisons'] / n)
+        for phase in ('build', 'probe', 'total'):
+            values = [float(r[f'{phase}_ms']) for r in runs]
+            entry[f'{phase}_median_ms'] = statistics.median(values)
+            entry[f'{phase}_mean_ms'] = statistics.mean(values)
+        entry['probe_ns_per_row'] = entry['probe_median_ms'] * 1e6 / n
         summary.append(entry)
     return summary
 
 
-def draw_plots(summary, directory):
-    plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
-    sizes = [row["rows_per_input"] for row in summary]
-    figure, axes = plt.subplots(figsize=(8, 4.6))
-    for phase in ("build", "probe", "total"):
-        axes.plot(sizes, [row[f"{phase}_median_ms"] for row in summary], "o-", label=phase.capitalize())
-    axes.set_xscale("log")
-    axes.set_xlabel("Rows in each input (logarithmic scale)")
-    axes.set_ylabel("Median execution time (ms)")
-    axes.set_title("Simple hash join on increasing input sizes")
-    axes.grid(alpha=0.2)
-    axes.legend()
-    figure.tight_layout()
-    figure.savefig(directory / "join_times.png", dpi=180)
-    plt.close(figure)
-
-    figure, axes = plt.subplots(figsize=(8, 4.6))
-    for index, row in enumerate(summary):
-        build = row["build_mean_ms"]
-        probe = row["probe_mean_ms"]
-        axes.bar(index, build, color="#3276a5", label="Build" if index == 0 else None)
-        axes.bar(index, probe, bottom=build, color="#d18436", label="Probe" if index == 0 else None)
-    axes.set_xticks(range(len(sizes)), [f"{count:,}" for count in sizes])
-    axes.set_xlabel("Rows in each input")
-    axes.set_ylabel("Mean execution time (ms)")
-    axes.set_title("Time spent building and probing the hash table")
-    axes.legend()
-    figure.tight_layout()
-    figure.savefig(directory / "phase_times.png", dpi=180)
-    plt.close(figure)
+def format_size(value, position=None):
+    if value >= 2**20: return f'{value / 2**20:.3g} MiB'
+    return f'{value / 1024:.3g} KiB'
 
 
-def write_notes(summary, environment, directory):
-    largest = summary[-1]
-    probe_share = 100 * largest["probe_mean_ms"] / largest["total_mean_ms"]
-    lines = [
-        "# Week 2 results",
-        "",
-        "The baseline is a bucket-chained hash join. It keeps input records in their arrays and",
-        "stores array positions in bucket chains. Each record contains a 32-bit key and row ID.",
-        "The timed result counts matches and adds a row-pair checksum.",
-        "",
-        "## Recorded timings",
-        "",
-        "| Rows per input | Matches | Median build ms | Median probe ms | Median total ms | Estimated MiB |",
-        "|---:|---:|---:|---:|---:|---:|",
-    ]
-    for row in summary:
-        lines.append(
-            f"| {row['rows_per_input']:,} | {row['matches']:,} | "
-            f"{row['build_median_ms']:.3f} | {row['probe_median_ms']:.3f} | "
-            f"{row['total_median_ms']:.3f} | {row['estimated_memory_mib']:.2f} |"
-        )
-    lines.extend([
-        "",
-        "The memory estimate includes the two input arrays, bucket array and chain array.",
-        "Allocator overhead and memory used by the rest of the process are additional.",
-        "",
-        "## Reading the graphs",
-        "",
-        "join_times.png compares median build, probe and total times. phase_times.png uses",
-        "mean phase times so the stacked bars add up to the mean total time.",
-        f"At {largest['rows_per_input']:,} rows per input, probing accounts for about {probe_share:.1f}%",
-        "of the mean join time. That gives us a phase to compare after radix partitioning.",
-        "",
-        "A larger input also requires more insertions and lookups. We therefore need more",
-        "evidence before attributing growth in time to cache effects. Both the work count and",
-        "the memory footprint grow in this experiment. No hardware miss counters were collected.",
-        "",
-        "## What comes next",
-        "",
-        "Week 3 will partition both inputs and use this join routine on corresponding groups.",
-        "We will keep the input generator, hash function and count-only output policy consistent.",
-        "We will time partitioning separately and include it in the full radix join time.",
-        "",
-        "## Run settings",
-        "",
-        "```text",
-        environment.strip(),
-        "```",
-        "",
-        "The saved system.txt file identifies the Ubuntu kernel and CPU exposed to WSL.",
-    ])
-    (directory / "week2_results.md").write_text("\n".join(lines) + "\n")
+def draw_original_plots(summary, directory):
+    rows = [r['rows_per_input'] for r in summary]
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    for phase in ('build', 'probe', 'total'):
+        ax.plot(rows, [r[f'{phase}_median_ms'] for r in summary], 'o-', label=phase.title())
+    ax.set_xscale('log')
+    ax.set_xlabel('Rows in each input (logarithmic scale)')
+    ax.set_ylabel('Median execution time (ms)')
+    ax.set_title('Simple hash join on increasing input sizes')
+    ax.grid(alpha=0.2)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(directory / 'join_times.png', dpi=180)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(9, 4.6))
+    positions = list(range(len(rows)))
+    build = [r['build_mean_ms'] for r in summary]
+    probe = [r['probe_mean_ms'] for r in summary]
+    ax.bar(positions, build, label='Build', color='#3276a5')
+    ax.bar(positions, probe, bottom=build, label='Probe', color='#d18436')
+    ax.set_xticks(positions, [f'{n:,}' for n in rows], rotation=60, ha='right', fontsize=8)
+    ax.set_xlabel('Rows in each input')
+    ax.set_ylabel('Mean execution time (ms)')
+    ax.set_title('Time spent building and probing the hash table')
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(directory / 'phase_times.png', dpi=180)
+    plt.close(fig)
+
+
+def draw_plot(summary, directory):
+    sizes = [r['build_working_bytes'] for r in summary]
+    times = [r['probe_ns_per_row'] for r in summary]
+    fig, ax = plt.subplots(figsize=(8, 4.8))
+    ax.plot(sizes, times, 'o-', markersize=4)
+    ax.set_xscale('log', base=2)
+    ax.set_xlim(min(sizes) / 1.2, max(sizes) * 1.2)
+    ticks = [sizes[0], sizes[-1]]
+    for name, size in CACHES:
+        if min(sizes) / 1.2 <= size <= max(sizes) * 1.2:
+            ticks.append(size)
+            ax.axvline(size, color='gray', linestyle='--', linewidth=1)
+            ax.text(size, 1.02, f'{name}: {format_size(size)}',
+                    transform=ax.get_xaxis_transform(), ha='center', fontsize=8)
+    ax.set_xticks(sorted(set(ticks)))
+    ax.xaxis.set_major_formatter(FuncFormatter(format_size))
+    ax.set_xlabel('Build working set: left records + buckets + links (log scale)')
+    ax.set_ylabel('Median probe time per right record (ns)')
+    ax.set_title('Hash join: lookup time versus working-set size', pad=30)
+    ax.grid(alpha=0.2)
+    fig.tight_layout()
+    fig.savefig(directory / 'probe_cost.png', dpi=180)
+    plt.close(fig)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("results_directory", type=Path)
-    args = parser.parse_args()
-    directory = args.results_directory
-    environment = (directory / "environment.txt").read_text()
-    settings = dict(line.split("=", 1) for line in environment.splitlines() if "=" in line)
-    groups = load_runs(directory / "timings.csv")
-    if any(len(runs) != int(settings["repeats"]) for runs in groups.values()):
-        raise ValueError("Recorded run count does not match environment.txt")
-    summary = summarize(groups)
-    with (directory / "summary.csv").open("w", newline="") as target:
+    parser.add_argument('results_directory', type=Path)
+    directory = parser.parse_args().results_directory
+    settings = dict(line.split('=', 1) for line in (directory / 'environment.txt').read_text().splitlines() if '=' in line)
+    groups = load_runs(directory / 'timings.csv')
+    with (directory / 'collisions.csv').open(newline='') as source:
+        rows = list(csv.DictReader(source))
+    collisions = {int(r['rows_left']): {k: int(v) for k, v in r.items()} for r in rows}
+    if len(collisions) != len(rows) or set(collisions) != set(groups):
+        raise ValueError('Collision statistics must cover each input size once')
+    summary = summarize(groups, collisions, settings)
+    with (directory / 'summary.csv').open('w', newline='') as target:
         writer = csv.DictWriter(target, fieldnames=list(summary[0]))
         writer.writeheader()
         writer.writerows(summary)
-    draw_plots(summary, directory)
-    write_notes(summary, environment, directory)
-    print(f"Checked {sum(len(runs) for runs in groups.values())} runs across {len(groups)} input sizes.")
-    print(f"Plots, summary.csv and week2_results.md saved in {directory}")
+    draw_original_plots(summary, directory)
+    draw_plot(summary, directory)
+    (directory / 'cache_markers.txt').write_text(
+        'Configured from this laptop; not detected by hash_join.c.\n' +
+        '\n'.join(f'{name}={size} bytes' for name, size in CACHES) +
+        f'\nCache line={CACHE_LINE_BYTES} bytes (different from cache capacity).\n', encoding='utf-8')
+    print(f'Checked {sum(map(len, groups.values()))} trials at {len(groups)} sizes.')
+    print(f'Created 3 graphs in {directory}: join_times.png, phase_times.png, probe_cost.png')
+    print(f'Collision and timing table: {directory / "summary.csv"}')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
