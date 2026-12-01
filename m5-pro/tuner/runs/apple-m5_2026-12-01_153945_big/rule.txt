@@ -1,0 +1,6 @@
+spec=1
+rows_per_partition=8192
+passes=1
+rows_per_bucket=0.125
+formula=bits = round(log2(rows_per_input / 8192)), 1 pass(es), 1/8 rows per bucket
+test_rows=none (this profile has no held-out size)

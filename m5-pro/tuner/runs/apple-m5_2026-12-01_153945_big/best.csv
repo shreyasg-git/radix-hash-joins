@@ -1,0 +1,2 @@
+spec,rows_per_input,role,bits,passes,rows_per_bucket,median_ns_per_row,min_ns_per_row,max_ns_per_row,no_partitioning_ns_per_row,gain_vs_no_partitioning,tied_settings,range_edge
+1,67108864,train,13,1,0.125,13.2129,12.3380,15.5783,41.3643,3.131,10/1/0.125;14/1/0.25;14/1/0.125;13/1/0.25;14/1/0.5,rows per bucket at the smallest tested value

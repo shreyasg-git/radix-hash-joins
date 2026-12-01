@@ -12,6 +12,7 @@ outside it uses this folder. Copy it to another machine and run it there.
 ```
 ./tune.sh            # official run: about 2 minutes on the Apple M5
 ./tune.sh --quick    # checks that everything works, about 1 second; not a result
+./tune.sh --big      # the same search at 67,108,864 rows only (SPEC.md, "Profiles"); about 6 minutes
 ```
 
 Needs a C compiler and `make`. The PDF also needs `python3` with

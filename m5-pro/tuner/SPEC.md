@@ -118,6 +118,12 @@ Written to `runs/<machine>_<date>_<time>/`:
 - `quick` (`--quick`): sizes 2^16 and 2^18, held out 2^17, 1 round in stages A
   and B, 3 in C and in the held-out check. Only checks that everything runs.
   Its folder name ends in `_quick` and its numbers are not results.
+- `big` (`--big`): the `full` search (warm-up, stages A, B and C, same rounds)
+  at one bigger size, 2^26 rows (67,108,864), and nothing else: no held-out
+  size. Its rule.txt comes from that one size; the official rule still comes
+  from `full`. Added on 2026-12-01 to see the loss curve at 64 million rows;
+  it changes nothing in `full`. Its folder name ends in `_big`. It needs
+  about 5.6 GB (within a quarter of 32 GB).
 
 ## Changing the spec
 

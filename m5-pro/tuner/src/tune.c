@@ -9,7 +9,8 @@
  *
  * Build:  make
  * Test:   ./bin/tune --test
- * Run:    ./bin/tune OUTPUT_DIR [--quick]
+ * Run:    ./bin/tune OUTPUT_DIR [--quick | --big]
+ *         --big: stages A to C at one extra size, 2^26 rows, only (SPEC.md, "Profiles").
  *
  * Standalone: shares no code with the rest of m5-pro/. The join is a copy of
  * experiment 4's radix join (Boncz, Manegold and Kersten), without any clock
@@ -63,6 +64,14 @@ static const Profile FULL = {"full", {(size_t)1 << 20, (size_t)1 << 22, (size_t)
                              3, 3, 11, 5, 4, 5, 3};
 static const Profile QUICK = {"quick", {(size_t)1 << 16, (size_t)1 << 18, 0}, 2, (size_t)1 << 17,
                               1, 1, 3, 3, 3, 3, 2};
+/* "big": the full profile's search at one bigger size, 2^26 rows (67,108,864), and
+ * nothing else: no held-out size. It shows how the loss curve looks there; the
+ * official rule still comes from the full profile. BIG_ROWS_LOG2 can be set
+ * smaller at build time only to check that the profile runs. */
+#ifndef BIG_ROWS_LOG2
+#define BIG_ROWS_LOG2 26
+#endif
+static const Profile BIG = {"big", {(size_t)1 << BIG_ROWS_LOG2, 0, 0}, 1, 0, 3, 3, 11, 5, 4, 5, 3};
 
 /* ---------- records, hash, clock, memory -------------------------------- */
 
@@ -709,12 +718,13 @@ int main(int argc, char **argv) {
         printf("%s\n", tag);
         return 0;
     }
-    if (argc < 2 || argv[1][0] == '-' || (argc == 3 && strcmp(argv[2], "--quick")) || argc > 3) {
-        fprintf(stderr, "usage: %s OUTPUT_DIR [--quick] | --test | --machine-tag\n", argv[0]);
+    if (argc < 2 || argv[1][0] == '-' || (argc == 3 && strcmp(argv[2], "--quick") && strcmp(argv[2], "--big")) ||
+        argc > 3) {
+        fprintf(stderr, "usage: %s OUTPUT_DIR [--quick | --big] | --test | --machine-tag\n", argv[0]);
         return 2;
     }
     const char *dir = argv[1];
-    const Profile *pf = argc == 3 ? &QUICK : &FULL;
+    const Profile *pf = argc == 3 ? (strcmp(argv[2], "--big") ? &QUICK : &BIG) : &FULL;
     {   /* mkdir -p */
         char path[1024];
         snprintf(path, sizeof path, "%s", dir);
@@ -855,7 +865,8 @@ int main(int argc, char **argv) {
                 tied ? "yes" : "no", (double)(now_ns() - t0) / 1e9);
         work_free(&w);
     } else if (!test) {
-        fprintf(rule, "test_rows=skipped (not enough memory)\n");
+        fprintf(rule, pf->test ? "test_rows=skipped (not enough memory)\n"
+                               : "test_rows=none (this profile has no held-out size)\n");
     }
     fclose(rule);
 

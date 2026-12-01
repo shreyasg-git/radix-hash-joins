@@ -1,0 +1,14 @@
+spec=1
+profile=big
+date=2026-12-01 15:47:12
+cpu=Apple M5
+machine_tag=apple-m5
+os=Darwin 25.6.0 arm64
+logical_cpus=10
+ram_bytes=34359738368
+compiler=Apple LLVM 21.0.0 (clang-2100.1.1.101)
+thread=macOS cannot pin threads; highest QoS class (prefers performance cores)
+cache_sizes=not read (the tuner only times the join)
+skipped_sizes=none
+seconds_67108864=446.8
+seconds_total=446.8

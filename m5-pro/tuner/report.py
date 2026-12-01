@@ -127,8 +127,12 @@ def page_summary(pdf, run):
     pg.text(f"Spec {run.spec} · profile {m.get('profile')} · {m.get('date')} · {m.get('os')} · "
             f"{int(m.get('ram_bytes', 0)) / 2 ** 30:.0f} GB RAM · {seconds_label(m.get('seconds_total', 0))} in total",
             8.5, INK2, gap=0.02)
-    if m.get("profile") != "full":
+    if m.get("profile") == "quick":
         pg.text("Quick profile: this only checks that everything runs. Its numbers are not results.", 9.5,
+                SERIES[1], "bold")
+    elif m.get("profile") == "big":
+        pg.text("Big profile: the same search at one bigger size only. There is no held-out size, so the rule "
+                "below comes from this size alone; the official rule comes from the full profile.", 9.5,
                 SERIES[1], "bold")
     pg.text("The tuner ran the radix hash join of Boncz, Manegold and Kersten on this machine with many settings of "
             "three knobs: radix bits (both tables are cut into 2^bits pieces before joining), passes (in how many "
@@ -363,7 +367,7 @@ def page_compare(pdf, runs):
             "any difference in the fastest setting comes from the machine.", 9, INK2)
     sizes = sorted({n for r in runs for n in r.sizes})
     header = ["Rows per table"] + [f"{r.machine.get('cpu', '?')[:22]}, {r.machine.get('date', '')[:10]}"
-                                   + ("" if r.machine.get("profile") == "full" else " (quick)") for r in runs]
+                                   + ("" if r.machine.get("profile") == "full" else f" ({r.machine.get('profile')})") for r in runs]
     body = []
     for n in sizes:
         line = [f"{n:,}"]
