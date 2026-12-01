@@ -52,6 +52,10 @@ if [[ "$QUICK" == 1 ]]; then
   run 01-stride-scan ./bin/scan_benchmark "$R/01-stride-scan" 5
   run 02-simple-hash-join ./bin/hash_join "$R/02-simple-hash-join" 3 500000
   run 02-simple-hash-join-quarter-buckets ./bin/hash_join_quarter "$R/02-simple-hash-join-quarter-buckets" 3 500000
+  # Commit 7a10eb9 (Varun): 17 sizes from 256 rows and collision counts, with each bucket rule.
+  run 02-simple-hash-join-collisions ./bin/hash_join_collisions "$R/02-simple-hash-join-collisions" 3 100000
+  run 02-simple-hash-join-quarter-buckets-collisions ./bin/hash_join_quarter_collisions \
+    "$R/02-simple-hash-join-quarter-buckets-collisions" 3 100000
   run 03-radix-partition ./bin/radix_partition "$R/03-radix-partition" --rows 2097152 --repeats 3 --max-bits 16
   run 04-radix-join ./bin/radix_join "$R/04-radix-join" --sizes 100000,1000000,4000000 --bits 0,4,8,12 --repeats 3
   for seed in 7 2026; do
@@ -63,6 +67,10 @@ else
   run 01-stride-scan ./bin/scan_benchmark "$R/01-stride-scan" 30
   run 02-simple-hash-join ./bin/hash_join "$R/02-simple-hash-join"
   run 02-simple-hash-join-quarter-buckets ./bin/hash_join_quarter "$R/02-simple-hash-join-quarter-buckets"
+  # Commit 7a10eb9 (Varun): 17 sizes from 256 rows and collision counts, with each bucket rule.
+  run 02-simple-hash-join-collisions ./bin/hash_join_collisions "$R/02-simple-hash-join-collisions"
+  run 02-simple-hash-join-quarter-buckets-collisions ./bin/hash_join_quarter_collisions \
+    "$R/02-simple-hash-join-quarter-buckets-collisions"
   run 03-radix-partition ./bin/radix_partition "$R/03-radix-partition"
   run 04-radix-join ./bin/radix_join "$R/04-radix-join"
   # Robustness check: other shuffles of the same data, smaller grid.
