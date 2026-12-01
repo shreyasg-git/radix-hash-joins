@@ -1,0 +1,17 @@
+rows_per_input,label,bits,passes,rows_per_bucket
+1048576,monetdb,0,0,0
+1048576,simple-pairs,0,0,1
+1048576,radix-pairs,11,1,0.125
+1048576,tuner,11,1,0.125
+4194304,monetdb,0,0,0
+4194304,simple-pairs,0,0,1
+4194304,radix-pairs,12,1,0.125
+4194304,tuner,12,1,0.125
+8388608,monetdb,0,0,0
+8388608,simple-pairs,0,0,1
+8388608,radix-pairs,12,1,0.125
+8388608,tuner,12,1,0.125
+16777216,monetdb,0,0,0
+16777216,simple-pairs,0,0,1
+16777216,radix-pairs,10,1,0.125
+16777216,tuner,10,1,0.125

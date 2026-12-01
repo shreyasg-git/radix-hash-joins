@@ -167,6 +167,8 @@ What this does not show yet:
 - One thread, one machine, one data set (unique keys, both tables the same
   size, half of S matching), as in the race.
 
+Experiment 3 (below) measures the first 2 points.
+
 ## Experiment 2: Boncz's radix join from MonetDB, copied, on the tuner's data
 
 Folder `exp2-boncz-radix/`. `src/boncz_radix.h` is a copy of Boncz's
@@ -282,3 +284,77 @@ Run `runs/apple-m5_2026-11-26_050245_step3/`, 11.7 seconds. ns per row:
   that size: his box and link entries are 8 bytes, the tuner's 4.
 - The tuner's picks were found for the tuner's join, not for Boncz's. Step
   4 is to let the tuner search Boncz's own settings.
+
+## Experiment 3: a fair race, every join doing MonetDB's job
+
+```
+cd exp3-fair-join && ./run.sh                      # about 1 minute on the Apple M5
+python3 summarize.py runs/<folder>                  # writes summary.csv and ratios.csv, prints both
+./bin/fair_race --test                              # checks our 2 pair-writing joins; run.sh does this first
+./run.sh --quick                                    # checks that everything works; not a result
+```
+
+Experiment 1 compared MonetDB's whole `BATjoin` with the tuner's join, which
+does less: its memory is set up before the clock starts, and it adds each
+pair to a checksum instead of writing it out. `BATjoin` is also general: one
+function for many data types, which checks its inputs first. Experiment 3
+adds 2 joins of ours that do exactly MonetDB's job, for our one data type
+(4-byte keys), so that each pair of contestants differs in one thing:
+
+- **monetdb**: `BATjoin` on new columns, as in experiment 1. Only the join is
+  timed now; its answer is checked after the clock stops.
+- **simple-pairs**: one hash table on all of R, 1 row per bucket (MonetDB
+  uses 0.875), every buffer taken with `malloc` inside the clock, every
+  matching pair written into 2 lists of 8-byte numbers (MonetDB's oids are
+  8 bytes).
+- **radix-pairs**: the tuner's radix join at the tuner's pick, doing the
+  same job: buffers taken inside the clock, every pair written out.
+- **tuner**: the tuner's join exactly as in experiment 1 (`measure()`).
+
+`src/fair_race.c` includes `../../tuner/src/tune.c` and
+`../exp1-monetdb-join/src/monetdb_glue.h` unchanged; the 2 new joins copy the
+tuner's `build_probe`, writing pairs instead of a checksum. Memory taken
+inside the clock is given back after it stops, as MonetDB's answer lists
+are. Every answer (match count and a checksum over all pairs) must equal
+the tuner's, or the run stops. The race's rules: 1 untimed warm-up per
+contestant, then 10 rounds in a new shuffled order. `--test` checked the 2
+new joins in 642 cases (8 sizes from 1 to 65,536 rows, 0 to 12 bits, 1 to 3
+passes, 6 bucket fill levels).
+
+Run `runs/apple-m5_2026-12-01_153853/`, 50.2 seconds, on AC power. A quiet
+check just before it (6 settings of experiment 4 against the official run)
+differed by at most 9% (`quiet-check.txt`). ns per row, average (fastest to
+slowest) of 10 rounds:
+
+| Rows per table | MonetDB | simple-pairs | radix-pairs | tuner |
+|---|---|---|---|---|
+| 1,048,576 | 53.37 (41.48 to 87.93) | 20.65 (18.17 to 23.82) | 10.05 (9.57 to 11.71) | 9.74 (9.60 to 10.00) |
+| 4,194,304 | 79.33 (72.57 to 84.93) | 36.16 (32.81 to 46.58) | 10.41 (9.98 to 11.58) | 10.11 (9.97 to 10.55) |
+| 8,388,608 | 84.97 (81.62 to 91.78) | 37.85 (35.98 to 43.53) | 10.82 (10.43 to 12.35) | 11.44 (10.41 to 14.42) |
+| 16,777,216 | 87.66 (85.25 to 90.55) | 38.21 (37.50 to 40.27) | 11.30 (10.47 to 12.92) | 10.90 (10.56 to 11.86) |
+
+Ratios of the averages (rounds the faster one won):
+
+| Rows per table | monetdb ÷ simple-pairs: MonetDB's own cost | simple-pairs ÷ radix-pairs: what cutting gains | radix-pairs ÷ tuner: memory and writing pairs | monetdb ÷ tuner: experiment 1's number |
+|---|---|---|---|---|
+| 1,048,576 | 2.58 (10 of 10) | 2.06 (10 of 10) | 1.03 (tuner 5 of 10) | 5.48 (10 of 10) |
+| 4,194,304 | 2.19 (10 of 10) | 3.47 (10 of 10) | 1.03 (tuner 7 of 10) | 7.84 (10 of 10) |
+| 8,388,608 | 2.25 (10 of 10) | 3.50 (10 of 10) | 0.95 (tuner 4 of 10) | 7.43 (10 of 10) |
+| 16,777,216 | 2.29 (10 of 10) | 3.38 (10 of 10) | 1.04 (tuner 6 of 10) | 8.04 (10 of 10) |
+
+- Taking memory inside the clock and writing every pair cost at most 4%
+  (radix-pairs ÷ tuner, 0.95 to 1.04).
+- On the same job with the same method, MonetDB took 2.19 to 2.58 times as
+  long as our simple join. This run does not split that into parts (input
+  checks, code for many types, its hash function and table layout).
+- On the same job, cutting made our join 2.06 to 3.50 times as fast.
+- The last column equals the other 3 multiplied together.
+
+What this does not show:
+- At 1M rows, 5 of MonetDB's 10 rounds took 41.48 to 43.11 ns (experiment
+  1: 41.19) and 5 took 52.87 to 87.93 ns. Why has not been tested. With the
+  median (47.99) instead of the average, monetdb ÷ simple-pairs is 2.33.
+- MonetDB's averages are 1.02 to 1.30 times experiment 1's. Here the 2 new
+  joins take and give back up to about 540 MB per round (radix-pairs at 16M
+  rows); whether that slows MonetDB has not been tested.
+- One thread, one machine, one data set, as in experiments 1 and 2.

@@ -1,0 +1,17 @@
+rows_per_input,slower,faster,meaning,ratio_of_means,rounds_faster_won,rounds
+1048576,monetdb,simple-pairs,"MonetDB's own cost (same job, same method)",2.5849,10,10
+1048576,simple-pairs,radix-pairs,what cutting into pieces gains (same job),2.0551,10,10
+1048576,radix-pairs,tuner,cost of the job: memory inside the clock and writing pairs,1.0312,5,10
+1048576,monetdb,tuner,"the whole gap, as in experiment 1",5.4780,10,10
+4194304,monetdb,simple-pairs,"MonetDB's own cost (same job, same method)",2.1938,10,10
+4194304,simple-pairs,radix-pairs,what cutting into pieces gains (same job),3.4739,10,10
+4194304,radix-pairs,tuner,cost of the job: memory inside the clock and writing pairs,1.0292,7,10
+4194304,monetdb,tuner,"the whole gap, as in experiment 1",7.8437,10,10
+8388608,monetdb,simple-pairs,"MonetDB's own cost (same job, same method)",2.2451,10,10
+8388608,simple-pairs,radix-pairs,what cutting into pieces gains (same job),3.4978,10,10
+8388608,radix-pairs,tuner,cost of the job: memory inside the clock and writing pairs,0.9458,4,10
+8388608,monetdb,tuner,"the whole gap, as in experiment 1",7.4272,10,10
+16777216,monetdb,simple-pairs,"MonetDB's own cost (same job, same method)",2.2943,10,10
+16777216,simple-pairs,radix-pairs,what cutting into pieces gains (same job),3.3821,10,10
+16777216,radix-pairs,tuner,cost of the job: memory inside the clock and writing pairs,1.0363,6,10
+16777216,monetdb,tuner,"the whole gap, as in experiment 1",8.0411,10,10

@@ -1,0 +1,16 @@
+tuner_spec=1
+monetdb_version=56.0
+date=2026-12-01 15:39:44
+cpu=Apple M5
+os=Darwin 25.6.0 arm64
+logical_cpus=10
+ram_bytes=34359738368
+compiler=Apple LLVM 21.0.0 (clang-2100.1.1.101)
+thread=macOS cannot pin threads; highest QoS class (prefers performance cores)
+rounds=10
+warmup=1 untimed join per setting
+seconds_1048576=1.1
+seconds_4194304=6.5
+seconds_8388608=14.0
+seconds_16777216=28.6
+seconds_total=50.2

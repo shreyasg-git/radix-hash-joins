@@ -1,0 +1,17 @@
+rows_per_input,label,setting,rounds,mean,sd,median,min,max
+1048576,monetdb,hashjoin using new hash; create hash,10,53.3728,15.2941,47.9887,41.4768,87.9310
+1048576,simple-pairs,"no cutting, 1 rows per bucket",10,20.6476,1.8224,20.6326,18.1665,23.8207
+1048576,radix-pairs,"11 bits, 1 pass(es), 0.125 rows per bucket",10,10.0469,0.6431,9.8584,9.5699,11.7080
+1048576,tuner,"11 bits, 1 pass(es), 0.125 rows per bucket",10,9.7432,0.1212,9.7065,9.5971,10.0003
+4194304,monetdb,hashjoin using new hash; create hash,10,79.3337,4.0955,78.4935,72.5684,84.9286
+4194304,simple-pairs,"no cutting, 1 rows per bucket",10,36.1634,4.4536,34.4852,32.8147,46.5778
+4194304,radix-pairs,"12 bits, 1 pass(es), 0.125 rows per bucket",10,10.4101,0.5244,10.2375,9.9845,11.5836
+4194304,tuner,"12 bits, 1 pass(es), 0.125 rows per bucket",10,10.1144,0.1726,10.0778,9.9666,10.5529
+8388608,monetdb,hashjoin using new hash; create hash,10,84.9718,2.9667,84.6274,81.6250,91.7761
+8388608,simple-pairs,"no cutting, 1 rows per bucket",10,37.8475,2.3075,36.8680,35.9770,43.5276
+8388608,radix-pairs,"12 bits, 1 pass(es), 0.125 rows per bucket",10,10.8203,0.6237,10.5451,10.4283,12.3466
+8388608,tuner,"12 bits, 1 pass(es), 0.125 rows per bucket",10,11.4406,1.2935,10.9715,10.4136,14.4176
+16777216,monetdb,hashjoin using new hash; create hash,10,87.6558,1.9910,87.4914,85.2540,90.5501
+16777216,simple-pairs,"no cutting, 1 rows per bucket",10,38.2054,0.8215,38.0072,37.5036,40.2731
+16777216,radix-pairs,"10 bits, 1 pass(es), 0.125 rows per bucket",10,11.2962,0.8706,11.0112,10.4677,12.9236
+16777216,tuner,"10 bits, 1 pass(es), 0.125 rows per bucket",10,10.9010,0.4475,10.7977,10.5577,11.8623

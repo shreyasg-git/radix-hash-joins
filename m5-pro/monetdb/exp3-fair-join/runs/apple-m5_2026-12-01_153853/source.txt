@@ -1,0 +1,5 @@
+tuner picks from: ../../tuner/paper-race/runs/apple-m5_2026-11-24_120145/plan.csv
+monetdb_commit=f17907b90959fbde85465eafd5f28ae41ea393a0
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=22675555)	43%; charging; 1:56 remaining present: true
+load_average_at_start={ 5.94 22.62 31.47 }
