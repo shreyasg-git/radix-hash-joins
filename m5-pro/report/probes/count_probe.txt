@@ -1,0 +1,9 @@
+0 bits: always the same counter    1.24 ns per row
+1 bit, random                      1.41 ns per row
+1 bit, alternating 0,1,0,1         0.26 ns per row
+1 bit, in runs of 8                1.64 ns per row
+2 bits, random                     0.72 ns per row
+3 bits, random                     0.43 ns per row
+4 bits, random                     0.34 ns per row
+6 bits, random                     0.27 ns per row
+9 bits, random                     0.25 ns per row
