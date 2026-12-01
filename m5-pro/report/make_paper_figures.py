@@ -311,7 +311,7 @@ def fig08():
             line(ax, [x for x, _ in pts], [y for _, y in pts], i, f"{p} pass{'es' if p > 1 else ''}")
         nocut = next(t(r) for r in a if r["passes"] == "0")
         ax.axhline(nocut, color=LIMIT, linewidth=0.9, linestyle=(0, (4, 3)), zorder=0,
-                   label="no cutting" if k == 0 else None)
+                   label="no partitioning" if k == 0 else None)
         best = min((r for r in a if r["passes"] != "0"), key=t)
         lowest(ax, int(best["bits"]), t(best), "lowest point of stage A" if k == 0 else None)
         ax.axvline(paper[n], color=LIMIT, linewidth=0.9, linestyle=(0, (1, 2)), zorder=0)
@@ -357,7 +357,7 @@ def fig10():
     fig, ax = plt.subplots(figsize=(WIDTH, 3.0))
     for i, (label, name, look) in enumerate((("tuner", "tuner's pick", 0), ("paper", "paper's formula (2 passes)", 1),
                                              ("paper-1-pass", "paper's bits in 1 pass", 2),
-                                             ("no-cutting", "no cutting", 3))):
+                                             ("no-cutting", "no partitioning", 3))):
         ys = [float(next(r for r in rows if int(r["rows_per_input"]) == n and r["label"] == label)["mean_ns_per_row"])
               for n in sizes]
         line(ax, sizes, ys, i, name, look)

@@ -33,7 +33,7 @@ const APPENDIX_TITLE = "Radix Hash-Join: Appendix";
 const AUTHORS = "Shreyas Gangurde and Miyyapuram Sai Varun";
 const COVER = {
   course: "Advanced Topics in Databases",
-  students: ["Shreyas Gangurde (IMT2025117)", "Miyyapuram Sai Varun (BT2024146)"],
+  students: ["Shreyas Gangurde (MT2025117)", "Miyyapuram Sai Varun (BT2024146)"],
   guide: "Prof. Ahana Pradhan",
   repo: "https://github.com/shreyasg-git/radix-hash-joins",
 };
