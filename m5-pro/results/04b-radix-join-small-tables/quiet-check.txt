@@ -1,0 +1,7 @@
+  100000 rows,  0 bits: now    1.097 ms, official    1.105 ms, ratio 0.99
+  100000 rows,  8 bits: now    1.175 ms, official    1.133 ms, ratio 1.04
+  100000 rows, 12 bits: now    1.205 ms, official    1.194 ms, ratio 1.01
+ 1000000 rows,  0 bits: now   16.709 ms, official   18.282 ms, ratio 0.91
+ 1000000 rows,  8 bits: now   12.451 ms, official   12.536 ms, ratio 0.99
+ 1000000 rows, 12 bits: now   12.246 ms, official   12.182 ms, ratio 1.01
+QUIET (largest difference 9%)
